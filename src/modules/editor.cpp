@@ -254,29 +254,28 @@ LRESULT CALLBACK EditorSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 {
     switch (msg)
     {
-    case WM_ERASEBKGND:
-        if (g_state.background.enabled && g_bgImage)
+    case WM_PAINT:
+        // With an image the editor is transparent (see SyncEditorBackground): the image goes
+        // under its text here. Without one RichEdit paints itself as usual.
+        if (wParam == 0 && BackgroundActive())
         {
-            UpdateBackgroundBitmap(hwnd);
-            if (g_bgBitmap)
-            {
-                HDC hdc = reinterpret_cast<HDC>(wParam);
-                RECT rc;
-                GetClientRect(hwnd, &rc);
-                HDC hdcMem = CreateCompatibleDC(hdc);
-                HBITMAP hOldBmp = reinterpret_cast<HBITMAP>(SelectObject(hdcMem, g_bgBitmap));
-                BitBlt(hdc, 0, 0, rc.right, rc.bottom, hdcMem, 0, 0, SRCCOPY);
-                SelectObject(hdcMem, hOldBmp);
-                DeleteDC(hdcMem);
-                return 1;
-            }
+            PaintEditorOverBackground(hwnd, g_origEditorProc);
+            return 0;
         }
         break;
+    case WM_ERASEBKGND:
+        // WM_PAINT covers the whole update region, so erasing first would only flicker.
+        if (BackgroundActive())
+            return 1;
+        break;
     case WM_SIZE:
-        if (g_state.background.enabled && g_bgImage && g_bgBitmap)
+        if (BackgroundActive())
         {
-            DeleteObject(g_bgBitmap);
-            g_bgBitmap = nullptr;
+            // Stretched, fitted, filled and anchored images move with the size: repaint it all.
+            DiscardBackgroundBitmap();
+            LRESULT result = CallWindowProcW(g_origEditorProc, hwnd, msg, wParam, lParam);
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return result;
         }
         break;
     case WM_CHAR:
@@ -284,12 +283,6 @@ LRESULT CALLBACK EditorSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         {
             if (GetKeyState(VK_CONTROL) & 0x8000)
                 return 0;
-        }
-        if (g_state.background.enabled && g_bgImage)
-        {
-            LRESULT result = CallWindowProcW(g_origEditorProc, hwnd, msg, wParam, lParam);
-            InvalidateRect(hwnd, nullptr, TRUE);
-            return result;
         }
         break;
     case WM_KEYDOWN:
@@ -305,12 +298,6 @@ LRESULT CALLBACK EditorSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 DeleteWordForward();
                 return 0;
             }
-        }
-        if (g_state.background.enabled && g_bgImage && (wParam == VK_BACK || wParam == VK_DELETE))
-        {
-            LRESULT result = CallWindowProcW(g_origEditorProc, hwnd, msg, wParam, lParam);
-            InvalidateRect(hwnd, nullptr, TRUE);
-            return result;
         }
         break;
     case WM_MOUSEWHEEL:

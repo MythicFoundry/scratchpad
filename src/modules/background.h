@@ -25,6 +25,14 @@ extern int g_bgBitmapW;
 extern int g_bgBitmapH;
 
 void LoadBackgroundImage(const std::wstring &path);
+// True while an image is loaded and shown behind the text.
+bool BackgroundActive();
+// Drops the cached image bitmap; the next paint rebuilds it at the editor's size and colours.
+void DiscardBackgroundBitmap();
+// Makes the editor transparent while an image is shown, opaque otherwise, and repaints it.
+void SyncEditorBackground();
+// WM_PAINT for the editor while BackgroundActive(): the image with the editor's text drawn over it.
+void PaintEditorOverBackground(HWND hwnd, WNDPROC editorProc);
 void PaintBackground(HDC hdc, const RECT &rc);
 void UpdateBackgroundBitmap(HWND hwnd);
 void SetBackgroundPosition(BgPosition pos);

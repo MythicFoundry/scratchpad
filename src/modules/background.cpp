@@ -38,7 +38,88 @@ void LoadBackgroundImage(const std::wstring &path)
     }
     g_state.background.imagePath = path;
     g_state.background.enabled = (g_bgImage != nullptr);
+    SyncEditorBackground();
+}
+
+bool BackgroundActive()
+{
+    return g_state.background.enabled && g_bgImage;
+}
+
+void DiscardBackgroundBitmap()
+{
+    if (g_bgBitmap)
+    {
+        DeleteObject(g_bgBitmap);
+        g_bgBitmap = nullptr;
+    }
+}
+
+void SyncEditorBackground()
+{
+    // With WS_EX_TRANSPARENT, Msftedit's host reports a transparent background: it draws only the
+    // text and selection, and repaints the whole view on scrolling instead of moving its bits.
+    // EditorSubclassProc then paints the image under the text. Without an image the editor stays
+    // opaque and paints itself as it always has.
+    const LONG_PTR exStyle = GetWindowLongPtrW(g_hwndEditor, GWL_EXSTYLE);
+    const LONG_PTR wanted = BackgroundActive() ? (exStyle | WS_EX_TRANSPARENT) : (exStyle & ~static_cast<LONG_PTR>(WS_EX_TRANSPARENT));
+    if (wanted != exStyle)
+        SetWindowLongPtrW(g_hwndEditor, GWL_EXSTYLE, wanted);
+    DiscardBackgroundBitmap();
     InvalidateRect(g_hwndEditor, nullptr, TRUE);
+}
+
+// The editor's own background colour, which the image is drawn over.
+static COLORREF EditorBackColor()
+{
+    return IsDarkMode() ? RGB(30, 30, 30) : GetSysColor(COLOR_WINDOW);
+}
+
+void PaintEditorOverBackground(HWND hwnd, WNDPROC editorProc)
+{
+    PAINTSTRUCT ps;
+    HDC hdc = BeginPaint(hwnd, &ps);
+    UpdateBackgroundBitmap(hwnd);
+    const RECT paint = ps.rcPaint;
+    RECT rc;
+    GetClientRect(hwnd, &rc);
+    if (!IsRectEmpty(&paint) && rc.right > 0 && rc.bottom > 0)
+    {
+        // Composed off screen, so the image and the text reach the window together. If the buffer
+        // can't be made, it is drawn straight to the window instead.
+        HDC hdcBuffer = CreateCompatibleDC(hdc);
+        HBITMAP hBuffer = hdcBuffer ? CreateCompatibleBitmap(hdc, rc.right, rc.bottom) : nullptr;
+        HDC target = hBuffer ? hdcBuffer : hdc;
+        HBITMAP hOldBuffer = hBuffer ? reinterpret_cast<HBITMAP>(SelectObject(hdcBuffer, hBuffer)) : nullptr;
+        const int w = paint.right - paint.left;
+        const int h = paint.bottom - paint.top;
+        HDC hdcImage = g_bgBitmap ? CreateCompatibleDC(hdc) : nullptr;
+        if (hdcImage)
+        {
+            HBITMAP hOldImage = reinterpret_cast<HBITMAP>(SelectObject(hdcImage, g_bgBitmap));
+            BitBlt(target, paint.left, paint.top, w, h, hdcImage, paint.left, paint.top, SRCCOPY);
+            SelectObject(hdcImage, hOldImage);
+            DeleteDC(hdcImage);
+        }
+        else
+        {
+            HBRUSH hBrush = CreateSolidBrush(EditorBackColor());
+            FillRect(target, &paint, hBrush);
+            DeleteObject(hBrush);
+        }
+        IntersectClipRect(target, paint.left, paint.top, paint.right, paint.bottom);
+        // The transparent editor draws only its text and selection, over what is already there.
+        CallWindowProcW(editorProc, hwnd, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(target), PRF_CLIENT);
+        if (hBuffer)
+        {
+            BitBlt(hdc, paint.left, paint.top, w, h, hdcBuffer, paint.left, paint.top, SRCCOPY);
+            SelectObject(hdcBuffer, hOldBuffer);
+            DeleteObject(hBuffer);
+        }
+        if (hdcBuffer)
+            DeleteDC(hdcBuffer);
+    }
+    EndPaint(hwnd, &ps);
 }
 
 void PaintBackground(HDC hdc, const RECT &rc)
@@ -123,13 +204,9 @@ void PaintBackground(HDC hdc, const RECT &rc)
 
 void UpdateBackgroundBitmap(HWND hwnd)
 {
-    if (!g_state.background.enabled || !g_bgImage)
+    if (!BackgroundActive())
     {
-        if (g_bgBitmap)
-        {
-            DeleteObject(g_bgBitmap);
-            g_bgBitmap = nullptr;
-        }
+        DiscardBackgroundBitmap();
         return;
     }
     RECT rc;
@@ -140,19 +217,14 @@ void UpdateBackgroundBitmap(HWND hwnd)
         return;
     if (g_bgBitmap && g_bgBitmapW == w && g_bgBitmapH == h)
         return;
-    if (g_bgBitmap)
-    {
-        DeleteObject(g_bgBitmap);
-        g_bgBitmap = nullptr;
-    }
+    DiscardBackgroundBitmap();
     HDC hdcScreen = GetDC(hwnd);
     HDC hdcMem = CreateCompatibleDC(hdcScreen);
     g_bgBitmap = CreateCompatibleBitmap(hdcScreen, w, h);
     g_bgBitmapW = w;
     g_bgBitmapH = h;
     HBITMAP hOldBmp = reinterpret_cast<HBITMAP>(SelectObject(hdcMem, g_bgBitmap));
-    COLORREF bgColor = IsDarkMode() ? RGB(30, 30, 30) : GetSysColor(COLOR_WINDOW);
-    HBRUSH hBrush = CreateSolidBrush(bgColor);
+    HBRUSH hBrush = CreateSolidBrush(EditorBackColor());
     FillRect(hdcMem, &rc, hBrush);
     DeleteObject(hBrush);
     PaintBackground(hdcMem, rc);
@@ -171,11 +243,7 @@ void SetBackgroundPosition(BgPosition pos)
     for (UINT id = IDM_VIEW_BG_POS_TOPLEFT; id <= IDM_VIEW_BG_POS_FILL; ++id)
         CheckMenuItem(hMenu, id, MF_BYCOMMAND | (id == checked ? MF_CHECKED : MF_UNCHECKED));
     SaveSettings(SettingBackgroundPosition);
-    if (g_bgBitmap)
-    {
-        DeleteObject(g_bgBitmap);
-        g_bgBitmap = nullptr;
-    }
+    DiscardBackgroundBitmap();
     InvalidateRect(g_hwndEditor, nullptr, TRUE);
 }
 
@@ -203,14 +271,9 @@ void ViewClearBackground()
         delete g_bgImage;
         g_bgImage = nullptr;
     }
-    if (g_bgBitmap)
-    {
-        DeleteObject(g_bgBitmap);
-        g_bgBitmap = nullptr;
-    }
     g_state.background.enabled = false;
     g_state.background.imagePath.clear();
-    InvalidateRect(g_hwndEditor, nullptr, TRUE);
+    SyncEditorBackground();
     SaveSettings(SettingBackgroundImage);
 }
 
@@ -267,11 +330,7 @@ void ViewBackgroundOpacity()
         SetFocus(g_hwndEditor);
         return;
     }
-    if (g_bgBitmap)
-    {
-        DeleteObject(g_bgBitmap);
-        g_bgBitmap = nullptr;
-    }
+    DiscardBackgroundBitmap();
     InvalidateRect(g_hwndEditor, nullptr, TRUE);
     SetFocus(g_hwndEditor);
 }

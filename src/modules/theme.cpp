@@ -18,6 +18,7 @@
 #include <richedit.h>
 #include "theme.h"
 #include "editor.h"
+#include "background.h"
 #include "core/types.h"
 #include "core/globals.h"
 #include "resource.h"
@@ -192,6 +193,8 @@ void ApplyTheme()
     }
     SendMessageW(g_hwndStatus, SB_SETBKCOLOR, 0, dark ? RGB(45, 45, 45) : CLR_DEFAULT);
     CheckMenuItem(GetMenu(g_hwndMain), IDM_VIEW_DARKMODE, MF_BYCOMMAND | (dark ? MF_CHECKED : MF_UNCHECKED));
+    // The cached image is drawn over the theme's background colour.
+    DiscardBackgroundBitmap();
     InvalidateRect(g_hwndEditor, nullptr, TRUE);
     InvalidateRect(g_hwndStatus, nullptr, TRUE);
     InvalidateRect(g_hwndMain, nullptr, TRUE);
