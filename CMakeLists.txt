@@ -178,6 +178,21 @@ add_dependencies(recovery-extras-desktop-tests legacy-notepad)
 add_test(NAME recovery-extras-desktop COMMAND recovery-extras-desktop-tests $<TARGET_FILE:legacy-notepad>)
 set_tests_properties(recovery-extras-desktop PROPERTIES LABELS desktop SKIP_RETURN_CODE 77 TIMEOUT 400)
 
+add_executable(recovery-desktop-tests
+    tests/recovery_desktop_tests.cpp
+)
+target_include_directories(recovery-desktop-tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_compile_definitions(recovery-desktop-tests PRIVATE UNICODE _UNICODE)
+target_link_libraries(recovery-desktop-tests PRIVATE user32 shell32 ole32 advapi32 kernel32)
+if(MSVC)
+    target_link_options(recovery-desktop-tests PRIVATE /SUBSYSTEM:CONSOLE /ENTRY:wmainCRTStartup)
+else()
+    target_link_options(recovery-desktop-tests PRIVATE -mconsole -municode)
+endif()
+add_dependencies(recovery-desktop-tests legacy-notepad)
+add_test(NAME recovery-desktop COMMAND recovery-desktop-tests $<TARGET_FILE:legacy-notepad>)
+set_tests_properties(recovery-desktop PROPERTIES LABELS desktop SKIP_RETURN_CODE 77 TIMEOUT 400)
+
 # Installation
 install(TARGETS legacy-notepad DESTINATION .)
 install(FILES LICENSE README.md DESTINATION .)

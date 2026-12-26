@@ -394,6 +394,8 @@ void FormatWordWrap()
     g_state.wordWrap = !g_state.wordWrap;
     CheckMenuItem(GetMenu(g_hwndMain), IDM_FORMAT_WORDWRAP, g_state.wordWrap ? MF_CHECKED : MF_UNCHECKED);
     ApplyWordWrap();
+    // Not in ApplyWordWrap: startup applies the setting to a hidden window, which SetFocus would activate.
+    SetFocus(g_hwndEditor);
     SaveSettings(SettingWordWrap);
 }
 

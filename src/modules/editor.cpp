@@ -167,7 +167,6 @@ void ApplyWordWrap()
     if (g_state.wordWrap)
         SendMessageW(g_hwndEditor, WM_HSCROLL, SB_LEFT, 0);
     SendMessageW(g_hwndEditor, EM_SCROLLCARET, 0, 0);
-    SetFocus(g_hwndEditor);
 }
 
 // Ctrl+Backspace and Ctrl+Delete read the text near the caret in blocks of this many characters,
