@@ -1,6 +1,7 @@
 /*
   Desktop tests: files named on the command line. A whole line that names an existing file opens
-  as one path, even unquoted with spaces; otherwise each file opens in a window of its own. Also
+  as one path, even unquoted with spaces; otherwise each file opens in a window of its own. A
+  missing file whose folder exists is offered for creation, as Notepad offers it. Also
   checks that --window= and --restore-session still work. (--recover= and --exit are covered by
   the recovery desktop tests.)
 */
@@ -97,42 +98,152 @@ void TwoFiles(const std::wstring &arguments)
 void TwoFilesQuoted() { TwoFiles(L"\"a.txt\" \"b.txt\""); }
 void TwoFilesUnquoted() { TwoFiles(L"a.txt b.txt"); }
 
+void LeaveDraft(const std::wstring &text);
+
+// A message box of a Scratchpad process other than `except` (any when 0).
+HWND WaitAppMessageBox(DWORD except, DWORD timeoutMs = 15000)
+{
+    return WaitDialog(0, [&](HWND hwnd) {
+        const DWORD pid = WindowProcess(hwnd);
+        return pid != except && IsMessageBox(hwnd) && SameExe(pid);
+    }, timeoutMs);
+}
+
+// Checks that `box` is Notepad's prompt to create the missing file at `path`: its wording, and
+// Yes, No and Cancel.
+bool CheckCreatePrompt(HWND box, const std::wstring &path)
+{
+    if (!box)
+    {
+        Fail(__FILE__, __LINE__, "no prompt to create " + Narrow(path));
+        LogTitles();
+        return false;
+    }
+    const std::wstring message = MessageText(box);
+    Log("prompt: %s", Show(message).c_str());
+    DT_CHECK_TEXT(message, L"Cannot find the " + path + L" file.\n\nDo you want to create a new file?");
+    const bool buttons = GetDlgItem(box, IDYES) && GetDlgItem(box, IDNO) && GetDlgItem(box, IDCANCEL);
+    DT_CHECK(buttons);
+    return buttons;
+}
+
+// No message box appears for a moment.
+bool NoMessageBox()
+{
+    return WaitAppMessageBox(0, 1500) == nullptr;
+}
+
 void MissingSecondFile()
 {
     Make(L"a.txt", L"text of a");
     App first;
     first.Launch(L"a.txt new.txt");
     DT_CHECK(first.WaitTitle(L"a.txt - Scratchpad"));
-    // The second window should offer to create new.txt.
-    HWND box = WaitDialog(0, [&](HWND hwnd) {
-        const DWORD pid = WindowProcess(hwnd);
-        return pid != first.Pid() && IsMessageBox(hwnd) && SameExe(pid);
-    }, 15000);
-    DT_CHECK(box != nullptr);
-    if (!box)
+    // The second window offers to create new.txt.
+    HWND box = WaitAppMessageBox(first.Pid());
+    const std::wstring path = WorkPath(L"new.txt");
+    if (!CheckCreatePrompt(box, path))
+        return;
+    App second;
+    second.Adopt(GetWindow(box, GW_OWNER) ? GetWindow(box, GW_OWNER) : box);
+    // Yes: the empty file is created, and the window shows it, unmodified.
+    DT_CHECK(DismissDialog(box, IDYES));
+    DT_CHECK(second.WaitTitle(L"new.txt - Scratchpad"));
+    DT_CHECK_TEXT(second.Text(), L"");
+    DT_CHECK(FileExists(path));
+    DT_CHECK_NUM(ReadBytes(path).size(), 0);
+    DT_CHECK(NoMessageBox());
+    DT_CHECK(second.Close(IDNO, false));
+    DT_REQUIRE(first.Close(IDNO, false));
+    DT_CHECK_NUM(ReadBytes(path).size(), 0);
+}
+
+void MissingFileNo()
+{
+    const std::wstring path = WorkPath(L"new.txt");
+    App app;
+    app.Launch(L"new.txt");
+    HWND box = WaitAppMessageBox(0);
+    if (!CheckCreatePrompt(box, path))
+        return;
+    // No: an empty, untitled document, and no file.
+    DT_CHECK(DismissDialog(box, IDNO));
+    DT_CHECK(app.WaitTitle(L"Untitled - Scratchpad"));
+    DT_CHECK_TEXT(app.Text(), L"");
+    DT_CHECK(NoMessageBox());
+    DT_CHECK(!FileExists(path));
+    DT_REQUIRE(app.Close(IDNO, false));
+    DT_CHECK(!FileExists(path));
+}
+
+void MissingFileCancel()
+{
+    // A draft no window holds, which a window opening a file reopens in a window of its own.
+    LeaveDraft(L"draft of another window");
+    DT_REQUIRE(RecoveryFiles(L".draft").size() == 1);
+    const std::wstring draft = RecoveryFiles(L".draft").front();
+
+    const std::wstring path = WorkPath(L"new.txt");
+    App app;
+    app.Launch(L"new.txt");
+    HWND box = WaitAppMessageBox(0);
+    if (!CheckCreatePrompt(box, path))
+        return;
+    DT_CHECK(WindowProcess(box) == app.Pid());
+    // Cancel: the window closes without opening anything or leaving a draft.
+    DT_CHECK(DismissDialog(box, IDCANCEL));
+    DT_CHECK(WaitUntil([&] { return !app.Running(); }, 10000));
+    DT_CHECK(!FileExists(path));
+    DT_CHECK(RecoveryFiles(L".cleared").empty());
+
+    // The other draft is untouched and still open in its own window.
+    const auto drafts = RecoveryFiles(L".draft");
+    DT_CHECK(drafts.size() == 1 && drafts.front() == draft);
+    HWND other = WindowTitled(L"*Untitled - Scratchpad");
+    DT_CHECK(other != nullptr);
+    if (!other)
     {
         LogTitles();
         return;
     }
+    App reopened;
+    reopened.Adopt(other);
+    DT_CHECK_TEXT(reopened.Text(), L"draft of another window");
+    // Ended as a crash ends it, the draft stays to be reopened.
+    reopened.Kill();
+    DT_CHECK(RecoveryFiles(L".draft").size() == 1);
+}
+
+void MissingFolder()
+{
+    const std::wstring path = WorkPath(L"missing folder\\new.txt");
+    App app;
+    app.Launch(L"\"missing folder\\new.txt\"");
+    // A missing folder is not offered for creation: the usual error, then an untitled window.
+    HWND box = WaitAppMessageBox(0);
+    DT_REQUIRE(box != nullptr);
     const std::wstring message = MessageText(box);
-    Log("second window says: %s", Show(message).c_str());
-    const bool offersCreate = Contains(message, L"new.txt") && GetDlgItem(box, IDYES) != nullptr &&
-                              (Contains(message, L"create") || Contains(message, L"Create"));
-    if (!offersCreate)
-        Fail(__FILE__, __LINE__, "the window for the missing new.txt does not offer to create it; it says " + Show(message));
-    App second;
-    second.Adopt(GetWindow(box, GW_OWNER) ? GetWindow(box, GW_OWNER) : box);
-    if (offersCreate)
-    {
-        // Yes: the window shows the new, empty file.
-        DT_CHECK(DismissDialog(box, IDYES));
-        DT_CHECK(second.WaitTitle(L"new.txt - Scratchpad"));
-        DT_CHECK_TEXT(second.Text(), L"");
-    }
-    else
-        DT_CHECK(DismissDialog(box, GetDlgItem(box, IDNO) ? IDNO : IDOK));
-    DT_CHECK(second.Close(IDNO, false));
-    DT_REQUIRE(first.Close(IDNO, false));
+    Log("error: %s", Show(message).c_str());
+    DT_CHECK_TEXT(message, L"Cannot open file.");
+    DT_CHECK(GetDlgItem(box, IDYES) == nullptr);
+    DT_CHECK(DismissDialog(box, IDOK));
+    DT_CHECK(app.WaitTitle(L"Untitled - Scratchpad"));
+    DT_CHECK(NoMessageBox());
+    DT_CHECK(GetFileAttributesW(WorkPath(L"missing folder").c_str()) == INVALID_FILE_ATTRIBUTES);
+    DT_CHECK(!FileExists(path));
+    DT_REQUIRE(app.Close(IDNO, false));
+}
+
+void ExistingEmptyFile()
+{
+    const std::wstring path = Make(L"empty.txt", L"");
+    App app;
+    app.Launch(L"empty.txt");
+    DT_CHECK(app.WaitTitle(L"empty.txt - Scratchpad"));
+    DT_CHECK(NoMessageBox());
+    DT_CHECK_TEXT(app.Text(), L"");
+    DT_REQUIRE(app.Close(IDNO, false));
+    DT_CHECK_NUM(ReadBytes(path).size(), 0);
 }
 
 void UnicodeSecondFile()
@@ -255,6 +366,10 @@ int main()
         {"cmdline-two-files-quoted", TwoFilesQuoted},
         {"cmdline-two-files-unquoted", TwoFilesUnquoted},
         {"cmdline-missing-second", MissingSecondFile},
+        {"cmdline-missing-no", MissingFileNo},
+        {"cmdline-missing-cancel", MissingFileCancel},
+        {"cmdline-missing-folder", MissingFolder},
+        {"cmdline-existing-empty", ExistingEmptyFile},
         {"cmdline-unicode-second", UnicodeSecondFile},
         {"cmdline-drafts-two-files", DraftsWithTwoFiles},
         {"cmdline-window-switch", WindowSwitch},

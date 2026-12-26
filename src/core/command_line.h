@@ -19,3 +19,9 @@
 // Paths are returned as given: relative paths stay relative to the working folder.
 std::vector<std::wstring> ParseFileArguments(const std::wstring &line,
                                              const std::function<bool(const std::wstring &)> &exists);
+
+// Whether a file named on the command line that could not be found, with this Win32 error, is
+// offered for creation, as Notepad offers it: only when the file is missing from a folder that
+// exists (ERROR_FILE_NOT_FOUND). A missing folder, a sharing or access error, or any other error
+// gets the usual "cannot open" error instead.
+bool OffersToCreateFile(unsigned long error);

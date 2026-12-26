@@ -14,6 +14,7 @@
 */
 
 #include "file.h"
+#include "core/command_line.h"
 #include "core/encoding.h"
 #include "core/safe_write.h"
 #include "recovery.h"
@@ -101,6 +102,43 @@ void LoadFile(const std::wstring &path)
     UpdateTitle();
     UpdateStatus();
     AddRecentFile(g_state.filePath);
+}
+
+bool LoadCommandLineFile(const std::wstring &path)
+{
+    const auto &lang = GetLangStrings();
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES || !OffersToCreateFile(GetLastError()))
+    {
+        LoadFile(path);
+        return true;
+    }
+    // Notepad names the file by its full path.
+    std::wstring shown = path;
+    const DWORD length = GetFullPathNameW(path.c_str(), 0, nullptr, nullptr);
+    if (length)
+    {
+        std::vector<wchar_t> full(length, L'\0');
+        const DWORD written = GetFullPathNameW(path.c_str(), length, full.data(), nullptr);
+        if (written && written < length)
+            shown.assign(full.data(), written);
+    }
+    const std::wstring message = FormatLang(lang.msgCreateFileFormat, {shown});
+    const int choice = MessageBoxW(g_hwndMain, message.c_str(), lang.appName.c_str(), MB_YESNOCANCEL | MB_ICONWARNING);
+    if (choice == IDCANCEL)
+        return false;
+    if (choice != IDYES)
+        return true;
+    // CREATE_NEW never overwrites a file that appeared in the meantime; that one is opened instead.
+    HANDLE hFile = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE && GetLastError() != ERROR_FILE_EXISTS)
+    {
+        MessageBoxW(g_hwndMain, lang.msgCannotOpenFile.c_str(), lang.msgError.c_str(), MB_ICONERROR);
+        return true;
+    }
+    if (hFile != INVALID_HANDLE_VALUE)
+        CloseHandle(hFile);
+    LoadFile(path);
+    return true;
 }
 
 bool SaveToPath(const std::wstring &path)

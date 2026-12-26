@@ -238,6 +238,7 @@ endforeach()
 
 scratchpad_desktop_program(desktop-command-line command_line.cpp)
 foreach(case cmdline-unquoted-spaces cmdline-two-files-quoted cmdline-two-files-unquoted cmdline-missing-second
+        cmdline-missing-no cmdline-missing-cancel cmdline-missing-folder cmdline-existing-empty
         cmdline-unicode-second cmdline-drafts-two-files cmdline-window-switch cmdline-restore-session)
     scratchpad_desktop_test(desktop-command-line ${case} 120)
 endforeach()

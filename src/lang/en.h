@@ -102,6 +102,8 @@ inline LangStrings g_langEN = []
     s.msgLineBeyondTotal = L"The line number is beyond the total number of lines.";
     s.msgSaveChangesFormat = L"Do you want to save changes to %1?";
     s.msgCannotOpenFile = L"Cannot open file.";
+    // %1 is the full path of a file named on the command line that does not exist. Notepad's wording.
+    s.msgCreateFileFormat = L"Cannot find the %1 file.\n\nDo you want to create a new file?";
     s.msgCannotSaveFile = L"Cannot save file.";
     // %1 is msgCannotSaveFile, %2 the path of the copy that holds the file's previous contents.
     s.msgCannotSaveKeptPreviousFormat = L"%1\n\nThe file's previous contents could not be put back. They were kept in:\n%2";

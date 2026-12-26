@@ -632,8 +632,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
         return 0;
     }
     ShowLaunchWindow(g_hwndMain, launch, NewWindowShowCommand(nCmdShow));
-    if (!launch.path.empty())
-        LoadFile(launch.path);
+    if (!launch.path.empty() && !LoadCommandLineFile(launch.path))
+        PostMessageW(g_hwndMain, WM_CLOSE, 0, 0);
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0))

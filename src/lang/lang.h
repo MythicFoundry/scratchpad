@@ -102,6 +102,7 @@ struct LangStrings
     std::wstring msgLineBeyondTotal;
     std::wstring msgSaveChangesFormat;
     std::wstring msgCannotOpenFile;
+    std::wstring msgCreateFileFormat;
     std::wstring msgCannotSaveFile;
     std::wstring msgCannotSaveKeptPreviousFormat;
     std::wstring msgAnsiDataLoss;
