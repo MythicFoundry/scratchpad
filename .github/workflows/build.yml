@@ -140,18 +140,27 @@ jobs:
         with:
           path: artifacts
 
+      # Every architecture builds a scratchpad.exe, which would overwrite each other on the release,
+      # so each is renamed scratchpad-<arch>.exe. The installers already carry their architecture.
+      # One SHA256SUMS.txt then covers the files under the names they are published with.
+      - name: Name files by architecture
+        run: |
+          set -euo pipefail
+          mkdir release
+          for arch in x64 Win32 ARM64; do
+            dir="artifacts/scratchpad-$arch"
+            exe=$(find "$dir" -name scratchpad.exe -print -quit)
+            test -n "$exe"
+            cp "$exe" "release/scratchpad-$arch.exe"
+            find "$dir" -name 'scratchpad-*.exe' -exec cp {} release/ \;
+          done
+          cd release
+          sha256sum -b *.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:
-          files: |
-            artifacts/scratchpad-x64/scratchpad.exe
-            artifacts/scratchpad-x64/scratchpad-*.exe
-            artifacts/scratchpad-x64/SHA256SUMS.txt
-            artifacts/scratchpad-Win32/scratchpad.exe
-            artifacts/scratchpad-Win32/scratchpad-*.exe
-            artifacts/scratchpad-Win32/SHA256SUMS.txt
-            artifacts/scratchpad-ARM64/scratchpad.exe
-            artifacts/scratchpad-ARM64/scratchpad-*.exe
-            artifacts/scratchpad-ARM64/SHA256SUMS.txt
+          files: release/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

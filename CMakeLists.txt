@@ -135,14 +135,16 @@ install(FILES LICENSE README.md DESTINATION .)
 
 # Installer / packaging (CPack with NSIS)
 set(CPACK_GENERATOR "NSIS")
-# With the version, the package name sets the default install folder
-# ("Program Files\legacy-notepad <version>") and the uninstall registry key that the
-# "uninstall the previous version first" step reads. Keep it unchanged so a new installer
-# still finds an existing install. Only the installer's own file name uses the new name.
+# The uninstall registry key is how a new installer finds the previous install and runs its
+# uninstaller first (CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL). CPack's default is
+# "<package name> <version>", which changes with every version, so an upgrade would miss the
+# old install. Pin it to the key the 0.1.0 installers wrote, so every later version finds and
+# replaces them. The package name and vendor stay as they were for the same reason.
 set(CPACK_PACKAGE_NAME "legacy-notepad")
-# The vendor names the installer's registry key, which finds the previous install to
-# uninstall it first. Keep it unchanged so upgrades from older installers still work.
 set(CPACK_PACKAGE_VENDOR "Legacy Notepad")
+set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY "legacy-notepad 0.1.0")
+# New installs go to "Program Files\Scratchpad"; an upgrade removes the old folder's copy first.
+set(CPACK_PACKAGE_INSTALL_DIRECTORY "Scratchpad")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
 if(CMAKE_GENERATOR_PLATFORM)
     set(CPACK_PACKAGE_FILE_NAME "scratchpad-${PROJECT_VERSION}-${CMAKE_GENERATOR_PLATFORM}")
