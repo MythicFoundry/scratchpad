@@ -38,8 +38,8 @@ Ensure your MinGW `bin` folder is in your system `PATH`.
 
 ```powershell
 # 1. Clone the repository
-git clone https://github.com/ForLoopCodes/legacy-notepad.git
-cd legacy-notepad
+git clone https://github.com/fromanan/scratchpad.git
+cd scratchpad
 
 # 2. Create and enter build directory
 mkdir build

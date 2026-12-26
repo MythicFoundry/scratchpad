@@ -491,7 +491,7 @@ void ViewResetIcon()
 
 void HelpCheckUpdates()
 {
-    ShellExecuteW(nullptr, L"open", L"https://github.com/fromanan/legacy-notepad/releases/latest", nullptr, nullptr, SW_SHOWNORMAL);
+    ShellExecuteW(nullptr, L"open", L"https://github.com/fromanan/scratchpad/releases/latest", nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 void ViewAlwaysOnTop()
