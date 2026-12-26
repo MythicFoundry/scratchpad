@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "commands.h"
+#include "core/command_line.h"
 #include "core/globals.h"
 #include "core/recovery_schedule.h"
 #include "editor.h"
@@ -724,9 +725,29 @@ INT_PTR CALLBACK RecoveryDialog(HWND dialog, UINT message, WPARAM wParam, LPARAM
 }
 }
 
+// Opens path in a new window: this executable started with the quoted path as its only argument.
+static void OpenFileWindow(const std::wstring &path)
+{
+    wchar_t executable[32768]{};
+    const DWORD length = GetModuleFileNameW(nullptr, executable, ARRAYSIZE(executable));
+    if (!length || length == ARRAYSIZE(executable))
+        return;
+    std::wstring command = L"\"" + std::wstring(executable) + L"\" \"" + path + L"\"";
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if (CreateProcessW(executable, command.data(), nullptr, nullptr, FALSE, 0,
+                       nullptr, nullptr, &startup, &process))
+    {
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+    }
+}
+
 // Command lines:
 //   (none)               restore the newest draft no window holds here, the others in their own windows
 //   "path"               open the file, and reopen drafts no window holds in their own windows
+//   "a" "b" ...          open the first file here and each other one in its own window
 //   --recover={id}       reopen one draft where its window was (Windows' restart of a window with a draft)
 //   --window=... ["path"] reopen a window without a draft where it was (Windows' restart of one)
 //   --restore-session    reopen drafts no window holds; exit quietly when there are none (older builds'
@@ -778,7 +799,14 @@ LaunchPlan StartRecovery(const std::wstring &argument)
         return plan;
     }
 
-    plan.path = Unquote(argument);
+    const auto files = ParseFileArguments(argument, [](const std::wstring &path) {
+        const DWORD attributes = GetFileAttributesW(path.c_str());
+        return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+    });
+    if (!files.empty())
+        plan.path = files.front();
+    for (size_t i = 1; i < files.size(); ++i)
+        OpenFileWindow(files[i]);
     Tidy();
     ReopenDrafts(plan.path.empty(), plan);
     return plan;

@@ -30,6 +30,7 @@ add_executable(legacy-notepad WIN32
     src/core/globals.cpp
     src/core/encoding.cpp
     src/core/safe_write.cpp
+    src/core/command_line.cpp
     src/lang/lang.cpp
     src/modules/theme.cpp
     src/modules/editor.cpp
@@ -115,6 +116,21 @@ else()
 endif()
 add_test(NAME safe-write COMMAND safe-write-tests)
 set_tests_properties(safe-write PROPERTIES LABELS unit)
+
+add_executable(command-line-tests
+    tests/command_line_tests.cpp
+    src/core/command_line.cpp
+)
+target_include_directories(command-line-tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_compile_definitions(command-line-tests PRIVATE UNICODE _UNICODE)
+target_link_libraries(command-line-tests PRIVATE shell32)
+if(MSVC)
+    target_link_options(command-line-tests PRIVATE /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup)
+else()
+    target_link_options(command-line-tests PRIVATE -mconsole)
+endif()
+add_test(NAME command-line COMMAND command-line-tests)
+set_tests_properties(command-line PROPERTIES LABELS unit)
 
 add_executable(recovery-schedule-tests
     tests/recovery_schedule_tests.cpp
