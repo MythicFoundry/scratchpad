@@ -193,3 +193,60 @@ set(CPACK_NSIS_MUI_ICON "${CMAKE_SOURCE_DIR}/src/notepad.ico")
 set(CPACK_NSIS_MUI_UNIICON "${CMAKE_SOURCE_DIR}/src/notepad.ico")
 
 include(CPack)
+
+# Desktop tests: console programs that start scratchpad.exe and drive its windows. They open
+# windows and take focus, so they run only inside Windows Sandbox, through Invoke-SandboxTests.ps1
+# (-Label desktop), which sets SANDBOX_TESTS=1. Anywhere else each exits 77 and CTest reports it
+# as skipped. Captures go to desktop-artifacts in the build folder.
+set(SCRATCHPAD_DESKTOP_ARTIFACTS ${CMAKE_BINARY_DIR}/desktop-artifacts)
+function(scratchpad_desktop_program name source)
+    add_executable(${name} tests/desktop/${source})
+    target_include_directories(${name} PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/tests/desktop)
+    target_compile_definitions(${name} PRIVATE UNICODE _UNICODE)
+    target_link_libraries(${name} PRIVATE user32 gdi32 advapi32 shell32 ole32 gdiplus comctl32 winspool)
+    if(MSVC)
+        target_link_options(${name} PRIVATE /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup)
+    else()
+        target_link_options(${name} PRIVATE -mconsole)
+    endif()
+    add_dependencies(${name} legacy-notepad)
+endfunction()
+function(scratchpad_desktop_test program case timeout)
+    add_test(NAME desktop-${case}
+             COMMAND ${program} $<TARGET_FILE:legacy-notepad> ${SCRATCHPAD_DESKTOP_ARTIFACTS} ${case})
+    set_tests_properties(desktop-${case} PROPERTIES
+        LABELS desktop SKIP_RETURN_CODE 77 TIMEOUT ${timeout} RUN_SERIAL TRUE)
+endfunction()
+
+scratchpad_desktop_program(desktop-start-close start_close.cpp)
+scratchpad_desktop_test(desktop-start-close start-close 60)
+
+scratchpad_desktop_program(desktop-find-replace find_replace.cpp)
+foreach(case find-next-prev-wrap find-match-case find-cannot-find replace replace-all-undo)
+    scratchpad_desktop_test(desktop-find-replace ${case} 90)
+endforeach()
+
+scratchpad_desktop_program(desktop-preferences preferences.cpp)
+foreach(case prefs-persist prefs-maximized prefs-legacy-migration)
+    scratchpad_desktop_test(desktop-preferences ${case} 120)
+endforeach()
+
+scratchpad_desktop_program(desktop-files files.cpp)
+foreach(case file-utf8-bom file-utf8 file-utf16le file-utf16be file-ansi-warning)
+    scratchpad_desktop_test(desktop-files ${case} 90)
+endforeach()
+
+scratchpad_desktop_program(desktop-command-line command_line.cpp)
+foreach(case cmdline-unquoted-spaces cmdline-two-files-quoted cmdline-two-files-unquoted cmdline-missing-second
+        cmdline-unicode-second cmdline-drafts-two-files cmdline-window-switch cmdline-restore-session)
+    scratchpad_desktop_test(desktop-command-line ${case} 120)
+endforeach()
+
+scratchpad_desktop_program(desktop-background background.cpp)
+scratchpad_desktop_test(desktop-background background-painting 180)
+
+scratchpad_desktop_program(desktop-printing printing.cpp)
+scratchpad_desktop_test(desktop-printing print-to-pdf 240)
+
+scratchpad_desktop_program(desktop-dark-mode dark_mode.cpp)
+scratchpad_desktop_test(desktop-dark-mode dark-mode 120)
