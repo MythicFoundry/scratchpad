@@ -1,5 +1,7 @@
 #include "recovery.h"
 
+#include <richedit.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <algorithm>
@@ -455,6 +457,49 @@ INT_PTR CALLBACK RecoveryDialog(HWND dialog, UINT message, WPARAM wParam, LPARAM
 }
 }
 
+namespace
+{
+LPTOP_LEVEL_EXCEPTION_FILTER previousFilter = nullptr;
+// How long a crash may spend on its backup before Windows takes over.
+constexpr DWORD CrashBackupTimeout = 5000;
+
+// Ends the process if the backup hangs, for example on a lock the crash left held. Failing fast,
+// unlike terminating, still lets Windows report the crash and restart the window.
+DWORD WINAPI CrashWatchdog(void *finished)
+{
+    if (WaitForSingleObject(finished, CrashBackupTimeout) == WAIT_TIMEOUT)
+        RaiseFailFastException(nullptr, nullptr, 0);
+    return 0;
+}
+
+// Last chance to save edits newer than the latest snapshot. The crash then continues as it would
+// have: Windows reports it and restarts the window, which reopens the draft.
+LONG WINAPI BackUpOnCrash(EXCEPTION_POINTERS *info)
+{
+    // Only the first crash counts; a second one while backing up goes straight to Windows.
+    static LONG entered = 0;
+    // A thread that ran out of stack has no room left to back anything up.
+    if (InterlockedExchange(&entered, 1) == 0 && info->ExceptionRecord->ExceptionCode != EXCEPTION_STACK_OVERFLOW)
+    {
+        if (GetWindowThreadProcessId(g_hwndMain, nullptr) != GetCurrentThreadId())
+        {
+            DWORD_PTR result = 0;
+            SendMessageTimeoutW(g_hwndMain, CrashBackupMessage, 0, 0, SMTO_ABORTIFHUNG, CrashBackupTimeout, &result);
+        }
+        else if (HANDLE finished = CreateEventW(nullptr, TRUE, FALSE, nullptr))
+        {
+            if (HANDLE watchdog = CreateThread(nullptr, 0, CrashWatchdog, finished, 0, nullptr))
+            {
+                BackUpAfterCrash();
+                SetEvent(finished);
+                CloseHandle(watchdog);
+            }
+        }
+    }
+    return previousFilter ? previousFilter(info) : EXCEPTION_CONTINUE_SEARCH;
+}
+}
+
 // Opens path in a new window: this executable started with the quoted path as its only argument.
 static void OpenFileWindow(const std::wstring &path)
 {
@@ -498,6 +543,8 @@ LaunchPlan StartRecovery(const std::wstring &argument)
     if (directory.empty())
         plan.warning = GetLangStrings().msgRecoveryNoFolder;
     SetTimer(g_hwndMain, RecoveryTimer, 1000, nullptr);
+    if (!directory.empty())
+        previousFilter = SetUnhandledExceptionFilter(BackUpOnCrash);
 
     const std::wstring recover = L"--recover=", window = L"--window=";
     if (argument.compare(0, recover.size(), recover) == 0)
@@ -664,6 +711,42 @@ void ShowRecovery()
     {
         const auto &entry = entries[selection - 1];
         Restore(entry.id, entry.cleared, true);
+    }
+}
+
+void OpenRecoveryFolder()
+{
+    const auto &lang = GetLangStrings();
+    if (directory.empty())
+    {
+        MessageBoxW(g_hwndMain, lang.msgRecoveryNoFolder.c_str(), lang.appName.c_str(), MB_ICONWARNING);
+        return;
+    }
+    // ShellExecute reports success as a value above 32.
+    if (reinterpret_cast<INT_PTR>(ShellExecuteW(g_hwndMain, L"open", directory.c_str(), nullptr, nullptr,
+                                                SW_SHOWNORMAL)) <= 32)
+        MessageBoxW(g_hwndMain, lang.msgRecoveryCannotOpenFolder.c_str(), lang.appName.c_str(), MB_ICONERROR);
+}
+
+bool BackUpAfterCrash()
+{
+    if (!g_state.modified || (!needsWrite && !writing))
+        return true;
+    try
+    {
+        // The crash may have damaged the editor. Text that is empty or not as long as the editor says
+        // must not replace the last good snapshot, which is at most a moment older.
+        const std::wstring text = GetEditorText();
+        GETTEXTLENGTHEX query = {GTL_NUMCHARS | GTL_PRECISE | GTL_USECRLF, 1200};
+        const LRESULT length = SendMessageW(g_hwndEditor, EM_GETTEXTLENGTHEX, reinterpret_cast<WPARAM>(&query), 0);
+        if (text.empty() || length < 0 || text.size() != static_cast<size_t>(length))
+            return false;
+        // Also registers the restart that reopens the draft, in case this is its first snapshot.
+        return Preserve();
+    }
+    catch (...)
+    {
+        return false;
     }
 }
 
