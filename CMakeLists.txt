@@ -161,6 +161,23 @@ endif()
 add_test(NAME recovery-schedule COMMAND recovery-schedule-tests)
 set_tests_properties(recovery-schedule PROPERTIES LABELS unit)
 
+# Desktop tests: they open and crash real Scratchpad windows, so they run only inside Windows
+# Sandbox (Invoke-SandboxTests.ps1 -Label desktop). Anywhere else they exit 77 and are skipped.
+add_executable(recovery-extras-desktop-tests
+    tests/recovery_extras_desktop_tests.cpp
+)
+target_include_directories(recovery-extras-desktop-tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_compile_definitions(recovery-extras-desktop-tests PRIVATE UNICODE _UNICODE)
+target_link_libraries(recovery-extras-desktop-tests PRIVATE user32 shell32 ole32 advapi32)
+if(MSVC)
+    target_link_options(recovery-extras-desktop-tests PRIVATE /SUBSYSTEM:CONSOLE /ENTRY:wmainCRTStartup)
+else()
+    target_link_options(recovery-extras-desktop-tests PRIVATE -mconsole -municode)
+endif()
+add_dependencies(recovery-extras-desktop-tests legacy-notepad)
+add_test(NAME recovery-extras-desktop COMMAND recovery-extras-desktop-tests $<TARGET_FILE:legacy-notepad>)
+set_tests_properties(recovery-extras-desktop PROPERTIES LABELS desktop SKIP_RETURN_CODE 77 TIMEOUT 400)
+
 # Installation
 install(TARGETS legacy-notepad DESTINATION .)
 install(FILES LICENSE README.md DESTINATION .)

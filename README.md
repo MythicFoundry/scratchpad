@@ -128,7 +128,7 @@ CMakeLists.txt
 
 ## Draft recovery
 
-Scratchpad writes verified recovery snapshots of unsaved changes to `%LOCALAPPDATA%\Scratchpad\Recovery` on a background worker. While you type, it takes a new snapshot about once a second when the worker is free. Documents over 1 MB are snapshotted less often while you keep typing: about one second apart per MB, at most 30 seconds apart. Closing, signing out, restarting and `--exit` always write the latest changes first. After a crash, any edits since the last completed snapshot can be lost.
+Scratchpad writes verified recovery snapshots of unsaved changes to `%LOCALAPPDATA%\Scratchpad\Recovery` on a background worker. While you type, it takes a new snapshot about once a second when the worker is free. Documents over 1 MB are snapshotted less often while you keep typing: about one second apart per MB, at most 30 seconds apart. Closing, signing out, restarting and `--exit` always write the latest changes first. If Scratchpad crashes, it tries to save the edits made since the last snapshot before Windows closes it; when it can't, such as after a power loss, those edits are lost.
 
 **Restarts.** Each window registers with Windows application restart, so after a crash, a hang, an update, or a restart with **Settings → Accounts → Sign-in options → Automatically save my restartable apps** turned on, Windows reopens every window as it was: a window with unsaved changes comes back with its draft, a window showing a saved file reopens that file, and an empty window reopens empty. Each window returns to its position and size, still maximized or minimized if it was; a position on a monitor that is gone moves onto a connected one. Windows reopened this way do not take the focus. When Windows signs out, restarts, or an installer closes Scratchpad, it backs up the latest edits without asking. If unsaved changes cannot be backed up, Scratchpad holds up the restart and Windows shows why.
 
@@ -140,7 +140,9 @@ Scratchpad writes verified recovery snapshots of unsaved changes to `%LOCALAPPDA
 
 **Exiting on request.** `scratchpad.exe --exit` asks every running Scratchpad window to back up its unsaved changes and close, without prompts, as signing out does; their drafts reopen the next time you start Scratchpad. A window with a dialog or a save prompt open declines, as does one whose changes cannot be backed up. The command shows nothing; it waits up to 30 seconds and exits with 0 when every window closed, or 1 when any declined or did not finish. Installers and deploy scripts can use it before replacing the executable.
 
-Recovered documents preserve the source filename, encoding, and line endings. The first Save opens Save As. A successful Save removes that document's recovery snapshot.
+**File → Open Recovery Folder** opens the folder that holds the drafts.
+
+The status bar shows "Recovered, not saved yet" until a recovered document is saved. Recovered documents preserve the source filename, encoding, and line endings. The first Save opens Save As. A successful Save removes that document's recovery snapshot.
 
 Each draft is `{id}.draft` (or `{id}.cleared` once set aside), with its window placement in `{id}.window`. Command lines Windows uses to restart a window: `--recover={id}` reopens one draft, `--window=left,top,right,bottom,show,flags ["path"]` reopens a window without a draft, and `--restore-session` (registered by earlier builds) reopens drafts no window holds and exits if there are none.
 

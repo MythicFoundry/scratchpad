@@ -64,6 +64,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     if (msg == ExitRequestMessage())
         return AcceptExitRequest(hwnd);
+    if (msg == CrashBackupMessage)
+        return BackUpAfterCrash();
     switch (msg)
     {
     case WM_CREATE:
@@ -341,6 +343,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             break;
         case IDM_FILE_RECOVER:
             ShowRecovery();
+            break;
+        case IDM_FILE_RECOVERY_FOLDER:
+            OpenRecoveryFolder();
             break;
         case IDM_FILE_EXIT:
             SendMessageW(hwnd, WM_CLOSE, 0, 0);

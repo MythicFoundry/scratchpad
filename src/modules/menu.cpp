@@ -27,6 +27,7 @@ void UpdateMenuStrings()
         ModifyMenuW(hFileMenu, 5, MF_BYPOSITION | MF_STRING, IDM_FILE_PRINT, lang.menuPrint.c_str());
         ModifyMenuW(hFileMenu, 6, MF_BYPOSITION | MF_STRING, IDM_FILE_PAGESETUP, lang.menuPageSetup.c_str());
         ModifyMenuW(hFileMenu, IDM_FILE_RECOVER, MF_BYCOMMAND | MF_STRING, IDM_FILE_RECOVER, lang.menuRecoverDraft.c_str());
+        ModifyMenuW(hFileMenu, IDM_FILE_RECOVERY_FOLDER, MF_BYCOMMAND | MF_STRING, IDM_FILE_RECOVERY_FOLDER, lang.menuRecoveryFolder.c_str());
         ModifyMenuW(hFileMenu, IDM_FILE_EXIT, MF_BYCOMMAND | MF_STRING, IDM_FILE_EXIT, lang.menuExit.c_str());
     }
 

@@ -131,6 +131,8 @@ void UpdateStatus()
     auto [line, col] = GetCaretLineColumn();
     const auto &lang = GetLangStrings();
     g_statusTexts[0] = FormatLang(lang.statusLnColFormat, {std::to_wstring(line), std::to_wstring(col)});
+    if (g_state.recovered)
+        g_statusTexts[0] = FormatLang(lang.statusRecoveredFormat, {g_statusTexts[0]});
     g_statusTexts[1] = GetEncodingName(g_state.encoding);
     g_statusTexts[2] = GetLineEndingName(g_state.lineEnding);
     wchar_t buf[32];

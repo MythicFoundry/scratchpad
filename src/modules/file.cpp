@@ -177,6 +177,7 @@ bool SaveToPath(const std::wstring &path)
     g_state.modified = false;
     RetireRecovery();
     UpdateTitle();
+    UpdateStatus();
     AddRecentFile(path);
     return true;
 }
