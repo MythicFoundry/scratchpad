@@ -30,6 +30,7 @@ add_executable(legacy-notepad WIN32
     src/core/globals.cpp
     src/core/encoding.cpp
     src/core/safe_write.cpp
+    src/core/draft_store.cpp
     src/lang/lang.cpp
     src/modules/theme.cpp
     src/modules/editor.cpp
