@@ -243,7 +243,9 @@ foreach(case cmdline-unquoted-spaces cmdline-two-files-quoted cmdline-two-files-
 endforeach()
 
 scratchpad_desktop_program(desktop-background background.cpp)
-scratchpad_desktop_test(desktop-background background-painting 180)
+foreach(case background-painting background-positions)
+    scratchpad_desktop_test(desktop-background ${case} 180)
+endforeach()
 
 scratchpad_desktop_program(desktop-printing printing.cpp)
 scratchpad_desktop_test(desktop-printing print-to-pdf 240)
