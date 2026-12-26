@@ -136,6 +136,8 @@ Scratchpad writes verified recovery snapshots of unsaved changes to `%LOCALAPPDA
 
 **Startup.** Opening Scratchpad without a file restores drafts that no window holds, such as those left by a crash or power loss: this window takes the newest, each other one opens in its own window, where its window last was. Opening a file also reopens those drafts in their own windows. Startup deletes expired closed drafts and files left behind by interrupted writes; a draft that would reopen is never deleted, however old. A draft that cannot be read is reported and kept.
 
+**Opening several files.** `scratchpad.exe "a.txt" "b.txt"` (or `scratchpad.exe a.txt b.txt`) opens the first file in this window and each other one in its own window. A single path with spaces still opens without quotes, as in Notepad, when that whole path names an existing file.
+
 **Exiting on request.** `scratchpad.exe --exit` asks every running Scratchpad window to back up its unsaved changes and close, without prompts, as signing out does; their drafts reopen the next time you start Scratchpad. A window with a dialog or a save prompt open declines, as does one whose changes cannot be backed up. The command shows nothing; it waits up to 30 seconds and exits with 0 when every window closed, or 1 when any declined or did not finish. Installers and deploy scripts can use it before replacing the executable.
 
 Recovered documents preserve the source filename, encoding, and line endings. The first Save opens Save As. A successful Save removes that document's recovery snapshot.
