@@ -615,12 +615,25 @@ void TestCloseOnPurpose()
     Check(AppWindows().size() == 1, "next plain launch opens one window",
           std::to_wstring(AppWindows().size()) + L" windows");
     Check(next.window && EditorText(next.window).empty(), "the closed draft does not reopen");
+    // The window's own thread must have given the editor the focus (WM_SETFOCUS), whether or not
+    // Windows let it come to the front.
     GUITHREADINFO gui{};
     gui.cbSize = sizeof(gui);
-    const bool focused = next.window && GetForegroundWindow() == next.window &&
-                         GetGUIThreadInfo(GetWindowThreadProcessId(next.window, nullptr), &gui) &&
-                         gui.hwndFocus == Editor(next.window);
-    Check(focused, "a plain launch comes to the front with the editor focused");
+    const bool focused = next.window && GetGUIThreadInfo(GetWindowThreadProcessId(next.window, nullptr), &gui) &&
+                         gui.hwndActive == next.window && gui.hwndFocus == Editor(next.window);
+    Check(focused, "a plain launch is active with the editor focused");
+    // Coming to the front: Windows refuses that while another program holds the foreground (an earlier
+    // test may leave an Explorer window), so only judge it from the desktop or a Scratchpad window.
+    const HWND front = GetForegroundWindow();
+    wchar_t frontClass[64]{};
+    if (front)
+        GetClassNameW(front, frontClass, ARRAYSIZE(frontClass));
+    if (front && front != next.window && !IsAppWindow(front) && wcscmp(frontClass, L"Progman") != 0 &&
+        wcscmp(frontClass, L"WorkerW") != 0)
+        std::printf("  note  not judging \"comes to the front\": %ls (process %lu) holds the foreground\n", frontClass,
+                    ProcessOf(front));
+    else
+        Check(front == next.window, "a plain launch comes to the front", frontClass);
     PostMessageW(next.window, WM_COMMAND, IDM_FILE_RECOVER, 0);
     HWND dialog = nullptr;
     Check(WaitFor([&] { return (dialog = FindDialog(next.id)) != nullptr; }, 5000), "File > Recover Draft opens its list");
