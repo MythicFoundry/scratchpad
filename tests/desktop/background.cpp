@@ -225,6 +225,45 @@ Image EditorCapture(const App &app)
     return Crop(window, RectIn(app.Main(), client));
 }
 
+// The editor's client area as the screen shows it (not through PrintWindow).
+Image ScreenCapture(const App &app)
+{
+    RECT client = {};
+    GetClientRect(app.Editor(), &client);
+    MapWindowPoints(app.Editor(), nullptr, reinterpret_cast<POINT *>(&client), 2);
+    Image image;
+    image.width = client.right - client.left;
+    image.height = client.bottom - client.top;
+    if (image.width <= 0 || image.height <= 0)
+        return Image();
+    BITMAPINFO info = {};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = image.width;
+    info.bmiHeader.biHeight = -image.height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    HDC screen = GetDC(nullptr);
+    HDC memory = CreateCompatibleDC(screen);
+    void *bits = nullptr;
+    HBITMAP bitmap = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (bitmap && bits)
+    {
+        HGDIOBJ old = SelectObject(memory, bitmap);
+        BitBlt(memory, 0, 0, image.width, image.height, screen, client.left, client.top, SRCCOPY | CAPTUREBLT);
+        GdiFlush();
+        const uint32_t *source = static_cast<const uint32_t *>(bits);
+        image.pixels.assign(source, source + static_cast<size_t>(image.width) * static_cast<size_t>(image.height));
+        for (auto &pixel : image.pixels)
+            pixel &= 0x00FFFFFF;
+        SelectObject(memory, old);
+    }
+    if (bitmap)
+        DeleteObject(bitmap);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    return image.pixels.empty() ? Image() : image;
+}
+
 struct Checker
 {
     const App &app;
@@ -237,6 +276,7 @@ struct Checker
         ++step;
         const std::wstring prefix = (step < 10 ? L"0" : L"") + std::to_wstring(step) + L"-" + what;
         const Image painted = EditorCapture(app);
+        const Image onScreen = ScreenCapture(app);
         RedrawWindow(app.Editor(), nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
         const Image repainted = EditorCapture(app);
         SavePng(painted, prefix + L"-painted");
@@ -248,6 +288,9 @@ struct Checker
         else if (!CaretOnly(diff))
         {
             ++failures;
+            // Whether the screen showed the same as PrintWindow, to tell painting from capture faults.
+            SavePng(onScreen, prefix + L"-screen");
+            Log("%s: screen vs painted capture: %s", Narrow(what).c_str(), Describe(Compare(onScreen, painted)).c_str());
             Fail(__FILE__, __LINE__, "after " + Narrow(what) + " the editor differs from a full repaint (" + Describe(diff) +
                                          "): smeared or stale pixels; see the -painted/-repainted artifacts");
         }
