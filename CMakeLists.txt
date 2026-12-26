@@ -31,6 +31,7 @@ add_executable(legacy-notepad WIN32
     src/core/encoding.cpp
     src/core/safe_write.cpp
     src/core/command_line.cpp
+    src/core/draft_store.cpp
     src/lang/lang.cpp
     src/modules/theme.cpp
     src/modules/editor.cpp
@@ -131,6 +132,21 @@ else()
 endif()
 add_test(NAME command-line COMMAND command-line-tests)
 set_tests_properties(command-line PROPERTIES LABELS unit)
+
+add_executable(draft-store-tests
+    tests/draft_store_tests.cpp
+    src/core/draft_store.cpp
+)
+target_include_directories(draft-store-tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_compile_definitions(draft-store-tests PRIVATE UNICODE _UNICODE)
+target_link_libraries(draft-store-tests PRIVATE ole32)
+if(MSVC)
+    target_link_options(draft-store-tests PRIVATE /SUBSYSTEM:CONSOLE /ENTRY:mainCRTStartup)
+else()
+    target_link_options(draft-store-tests PRIVATE -mconsole)
+endif()
+add_test(NAME draft-store COMMAND draft-store-tests)
+set_tests_properties(draft-store PROPERTIES LABELS unit)
 
 add_executable(recovery-schedule-tests
     tests/recovery_schedule_tests.cpp
