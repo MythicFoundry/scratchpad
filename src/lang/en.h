@@ -24,6 +24,7 @@ inline LangStrings g_langEN = []
     s.menuExit = L"E&xit";
     s.menuRecentFiles = L"Recent Files";
     s.menuRecoverDraft = L"&Recover Draft...";
+    s.menuRecoveryFolder = L"Open Recovery Fol&der";
 
     s.menuEdit = L"&Edit";
     s.menuUndo = L"&Undo\tCtrl+Z";
@@ -102,6 +103,8 @@ inline LangStrings g_langEN = []
     s.msgLineBeyondTotal = L"The line number is beyond the total number of lines.";
     s.msgSaveChangesFormat = L"Do you want to save changes to %1?";
     s.msgCannotOpenFile = L"Cannot open file.";
+    // %1 is the full path of a file named on the command line that does not exist. Notepad's wording.
+    s.msgCreateFileFormat = L"Cannot find the %1 file.\n\nDo you want to create a new file?";
     s.msgCannotSaveFile = L"Cannot save file.";
     // %1 is msgCannotSaveFile, %2 the path of the copy that holds the file's previous contents.
     s.msgCannotSaveKeptPreviousFormat = L"%1\n\nThe file's previous contents could not be put back. They were kept in:\n%2";
@@ -125,6 +128,7 @@ inline LangStrings g_langEN = []
     s.msgRecoveryCannotSetAside = L"The draft could not be moved to recovery.";
     s.msgRecoveryCannotRemove = L"The document was saved, but its recovery snapshot could not be removed.";
     s.msgRecoveryNoDrafts = L"No drafts are available to recover.";
+    s.msgRecoveryCannotOpenFolder = L"The recovery folder could not be opened.";
     // Shown by Windows beside the window when it holds up signing out or restarting.
     s.recoveryShutdownReason = L"Unsaved changes could not be backed up for recovery.";
 
@@ -135,6 +139,8 @@ inline LangStrings g_langEN = []
 
     // %1 is the line, %2 the column.
     s.statusLnColFormat = L" Ln %1, Col %2 ";
+    // Shown until a recovered document is saved. %1 is the filled-in statusLnColFormat.
+    s.statusRecoveredFormat = L"%1   Recovered, not saved yet ";
 
     s.encodingUTF8 = L"UTF-8";
     s.encodingUTF8BOM = L"UTF-8 with BOM";

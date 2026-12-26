@@ -51,3 +51,8 @@ std::vector<std::wstring> ParseFileArguments(const std::wstring &line,
         return {};
     return {whole};
 }
+
+bool OffersToCreateFile(unsigned long error)
+{
+    return error == ERROR_FILE_NOT_FOUND;
+}

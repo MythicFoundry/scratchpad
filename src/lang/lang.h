@@ -24,6 +24,7 @@ struct LangStrings
     std::wstring menuExit;
     std::wstring menuRecentFiles;
     std::wstring menuRecoverDraft;
+    std::wstring menuRecoveryFolder;
 
     std::wstring menuEdit;
     std::wstring menuUndo;
@@ -102,6 +103,7 @@ struct LangStrings
     std::wstring msgLineBeyondTotal;
     std::wstring msgSaveChangesFormat;
     std::wstring msgCannotOpenFile;
+    std::wstring msgCreateFileFormat;
     std::wstring msgCannotSaveFile;
     std::wstring msgCannotSaveKeptPreviousFormat;
     std::wstring msgAnsiDataLoss;
@@ -121,6 +123,7 @@ struct LangStrings
     std::wstring msgRecoveryCannotSetAside;
     std::wstring msgRecoveryCannotRemove;
     std::wstring msgRecoveryNoDrafts;
+    std::wstring msgRecoveryCannotOpenFolder;
     std::wstring recoveryShutdownReason;
 
     std::wstring filterText;
@@ -128,6 +131,7 @@ struct LangStrings
     std::wstring filterIcons;
 
     std::wstring statusLnColFormat;
+    std::wstring statusRecoveredFormat;
 
     std::wstring encodingUTF8;
     std::wstring encodingUTF8BOM;

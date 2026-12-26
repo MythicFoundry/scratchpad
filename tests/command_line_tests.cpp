@@ -1,7 +1,7 @@
 /*
-  Unit tests for src/core/command_line.cpp: which files a command line opens. Uses a fake list of
-  existing files and opens no windows: each failed check prints its location and the program exits
-  with a non-zero status.
+  Unit tests for src/core/command_line.cpp: which files a command line opens, and which missing
+  ones are offered for creation. Uses a fake list of existing files and opens no windows: each
+  failed check prints its location and the program exits with a non-zero status.
 */
 
 #include "core/command_line.h"
@@ -127,6 +127,17 @@ static void TestRelativeKept()
     CHECK(Parse(L"sub/a.txt", {L"sub/a.txt"}) == Files{L"sub/a.txt"});
 }
 
+static void TestOffersToCreateFile()
+{
+    CHECK(OffersToCreateFile(2));    // ERROR_FILE_NOT_FOUND: the folder exists, the file does not
+    CHECK(!OffersToCreateFile(0));   // ERROR_SUCCESS
+    CHECK(!OffersToCreateFile(3));   // ERROR_PATH_NOT_FOUND: the folder is missing too
+    CHECK(!OffersToCreateFile(5));   // ERROR_ACCESS_DENIED, also what a folder gives
+    CHECK(!OffersToCreateFile(32));  // ERROR_SHARING_VIOLATION
+    CHECK(!OffersToCreateFile(123)); // ERROR_INVALID_NAME
+    CHECK(!OffersToCreateFile(161)); // ERROR_BAD_PATHNAME
+}
+
 int main()
 {
     TestNothing();
@@ -141,6 +152,7 @@ int main()
     TestUnicode();
     TestWhitespaceAround();
     TestRelativeKept();
+    TestOffersToCreateFile();
 
     std::printf("%d checks, %d failed\n", g_checks, g_failures);
     return g_failures ? 1 : 0;

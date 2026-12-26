@@ -4,6 +4,8 @@
 #include <string>
 
 constexpr UINT_PTR RecoveryTimer = 1;
+// Sent to the main window by a crashing thread other than its own; WndProc answers with BackUpAfterCrash.
+constexpr UINT CrashBackupMessage = WM_APP + 1;
 
 // What a starting window should do, decided from its command line and the recovery folder.
 struct LaunchPlan
@@ -25,6 +27,9 @@ bool DiscardRecovery();
 void CloseRecovery();
 void RetireRecovery();
 void ShowRecovery();
+void OpenRecoveryFolder();
+// Saves edits newer than the last snapshot while this process is crashing. Runs on the window's thread.
+bool BackUpAfterCrash();
 bool QueryEndSession(HWND hwnd);
 void EndSession(HWND hwnd, bool ending);
 bool SessionEnding();
