@@ -140,10 +140,10 @@ jobs:
         with:
           path: artifacts
 
-      # Every architecture builds a scratchpad.exe, which would overwrite each other on the release,
-      # so each is renamed scratchpad-<arch>.exe. The installers already carry their architecture.
-      # One SHA256SUMS.txt then covers the files under the names they are published with.
-      - name: Name files by architecture
+      # Every architecture builds a scratchpad.exe, and a release can't hold two files with the same
+      # name, so each one ships in scratchpad-<arch>.zip, still named scratchpad.exe inside. The
+      # installers already carry their architecture. One SHA256SUMS.txt covers the published files.
+      - name: Package files by architecture
         run: |
           set -euo pipefail
           mkdir release
@@ -151,11 +151,11 @@ jobs:
             dir="artifacts/scratchpad-$arch"
             exe=$(find "$dir" -name scratchpad.exe -print -quit)
             test -n "$exe"
-            cp "$exe" "release/scratchpad-$arch.exe"
+            zip -j -X "release/scratchpad-$arch.zip" "$exe"
             find "$dir" -name 'scratchpad-*.exe' -exec cp {} release/ \;
           done
           cd release
-          sha256sum -b *.exe > SHA256SUMS.txt
+          sha256sum -b *.zip *.exe > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create Release

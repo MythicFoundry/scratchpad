@@ -152,7 +152,7 @@ MIT License - see [LICENSE](LICENSE).
 
 ## Known issues
 
-- Windows Defender has flagged the 32-bit build (released before the rename as `legacy-notepad-x86.exe`; now `scratchpad-Win32.exe` on a release); see issue #26: https://github.com/ForLoopCodes/legacy-notepad/issues/26
+- Windows Defender has flagged the 32-bit build (released before the rename as `legacy-notepad-x86.exe`; now `scratchpad.exe` in `scratchpad-Win32.zip` on a release); see issue #26: https://github.com/ForLoopCodes/legacy-notepad/issues/26
 
 ## Notes
 
