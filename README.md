@@ -18,6 +18,18 @@ A lightweight, 25x fast, Windows notepad alternative built with C++17 and Win32 
 - **Printing**: print and page setup dialogs.
 - **Customizable icon**: change the application icon from `.ico` files or icon libraries such as `.exe`, `.dll`, `.icl`, and `.mun`.
 
+## Make Scratchpad your default text editor
+
+Install Scratchpad or extract the ZIP to a permanent folder. In PowerShell on Windows 10 or 11, run the [registration script](scripts/Register-ScratchpadDefaults.ps1) from this repository under the Windows account that will use Scratchpad.
+
+```powershell
+.\scripts\Register-ScratchpadDefaults.ps1 -ScratchpadPath "C:\Program Files\Scratchpad\scratchpad.exe"
+```
+
+The script lists file types currently handled by classic or Microsoft Store Notepad and makes Scratchpad available for them in **Settings → Apps → Default apps**. Select Scratchpad for each listed type. Add `-AdditionalExtension .txt,.log` to register specific types or `-WhatIf` to list the types before registering. To switch back, choose Notepad for those types in Default Apps.
+
+This setup applies to the current Windows account. Update shortcuts and scripts that explicitly launch `notepad.exe` to point to `scratchpad.exe`.
+
 ## Requisites
 
 Building Scratchpad requires:
