@@ -110,7 +110,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         ApplySavedSettings();
         UpdateTitle();
         UpdateStatus();
-        SetFocus(g_hwndEditor);
+        // No SetFocus while the window is hidden: it activates the window, so one reopened in the
+        // background (--recover, --window) took the focus. WM_SETFOCUS passes the focus to the
+        // editor when the window is activated.
         return 0;
     }
     case WM_UAHDRAWMENU:
