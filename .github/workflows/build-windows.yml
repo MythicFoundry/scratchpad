@@ -1,0 +1,104 @@
+name: Build Windows packages
+
+on:
+  workflow_call:
+    inputs:
+      signed:
+        type: boolean
+        required: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    environment: ${{ inputs.signed && 'release-signing' || 'ci' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, Win32, ARM64]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install NSIS
+        run: choco install nsis -y
+
+      - name: Configure CMake
+        run: cmake -B build-${{ matrix.arch }} -A ${{ matrix.arch }} -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build-${{ matrix.arch }} --config Release
+
+      # ARM64 binaries cannot run on the x64 runner, so tests run on x64 only.
+      # TODO: change --no-tests=ignore to --no-tests=error once the unit tests land.
+      - name: Unit tests
+        if: matrix.arch == 'x64'
+        run: ctest --test-dir build-${{ matrix.arch }} -C Release --output-on-failure -L unit --no-tests=ignore
+
+      - name: Authenticate to Azure with OIDC
+        if: inputs.signed
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign Scratchpad executable
+        if: inputs.signed
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}/build-${{ matrix.arch }}/Release/scratchpad.exe
+
+      - name: Package (NSIS)
+        run: cpack --config build-${{ matrix.arch }}/CPackConfig.cmake -C Release
+
+      - name: Sign NSIS installer
+        if: inputs.signed
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}/build-${{ matrix.arch }}
+          files-folder-filter: scratchpad-*.exe
+
+      - name: Verify timestamped signatures
+        if: inputs.signed
+        shell: pwsh
+        run: |
+          $buildDir = 'build-${{ matrix.arch }}'
+          $installers = @(Get-ChildItem -LiteralPath $buildDir -Filter 'scratchpad-*.exe' -File)
+          if ($installers.Count -ne 1) {
+            throw "Expected one NSIS installer in $buildDir."
+          }
+          foreach ($target in @("$buildDir/Release/scratchpad.exe", $installers[0].FullName)) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $target
+            if ($signature.Status -ne 'Valid' -or -not $signature.TimeStamperCertificate) {
+              throw "Expected a valid timestamped signature on $target."
+            }
+          }
+
+      - name: Generate SHA256 checksums
+        shell: powershell
+        run: |
+          $targets = @("build-${{ matrix.arch }}/Release/scratchpad.exe")
+          $targets += (Get-ChildItem "build-${{ matrix.arch }}/scratchpad-*.exe" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+          $checksumFile = "build-${{ matrix.arch }}/SHA256SUMS.txt"
+          if (Test-Path $checksumFile) { Remove-Item $checksumFile -Force }
+          foreach ($target in $targets) {
+            if (Test-Path $target) {
+              $hash = (Get-FileHash $target -Algorithm SHA256).Hash.ToLower()
+              "$hash *$(Split-Path $target -Leaf)" | Out-File -FilePath $checksumFile -Append -Encoding ascii
+            }
+          }
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: scratchpad-${{ matrix.arch }}
+          path: |
+            build-${{ matrix.arch }}/Release/scratchpad.exe
+            build-${{ matrix.arch }}/scratchpad-*.exe
+            build-${{ matrix.arch }}/SHA256SUMS.txt
