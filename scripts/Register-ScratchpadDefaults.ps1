@@ -1,7 +1,6 @@
 #Requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [Parameter(Mandatory)]
     [string] $ScratchpadPath,
 
     [ValidatePattern('^\.[a-zA-Z0-9][a-zA-Z0-9._+-]*$')]
@@ -11,6 +10,18 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $PSBoundParameters.ContainsKey('ScratchpadPath')) {
+    $programFiles = @($env:ProgramW6432, $env:ProgramFiles, ${env:ProgramFiles(x86)}) |
+        Where-Object { $_ } | Select-Object -Unique
+    $installedPaths = @(foreach ($folder in $programFiles) {
+        $candidate = Join-Path $folder 'Scratchpad\scratchpad.exe'
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { $candidate }
+    })
+    if ($installedPaths.Count -ne 1) {
+        throw 'Expected one standard Scratchpad installation. Install Scratchpad or pass -ScratchpadPath to select an installed or extracted scratchpad.exe.'
+    }
+    $ScratchpadPath = $installedPaths[0]
+}
 $exe = Get-Item -LiteralPath $ScratchpadPath
 if ($exe -isnot [IO.FileInfo] -or $exe.Name -ine 'scratchpad.exe') {
     throw 'Supply the full path to the installed or extracted scratchpad.exe.'
@@ -78,15 +89,16 @@ $extensions = @($notepadExtensions) + @($AdditionalExtension) |
     Where-Object { $_ } | Sort-Object -Unique
 if (-not $extensions) {
     Write-Output 'No current Notepad file defaults were detected. Use -AdditionalExtension to register a specific type, such as .txt.'
-    return
 }
-
-Write-Output "Scratchpad file types: $($extensions -join ', ')"
-if ($PSCmdlet.ShouldProcess($exe.FullName, 'Register Scratchpad as a default-app candidate for this user')) {
+else {
+    Write-Output "Scratchpad file types: $($extensions -join ', ')"
+}
+if ($PSCmdlet.ShouldProcess($exe.FullName, 'Register Scratchpad for Win+R and file defaults for this user')) {
     $registry = [Microsoft.Win32.Registry]::CurrentUser
     $progId = 'Scratchpad.Document'
     $capabilities = 'Software\Scratchpad\Capabilities'
     $values = @(
+        @{ Key = 'Software\Microsoft\Windows\CurrentVersion\App Paths\scratchpad.exe'; Name = ''; Value = $exe.FullName }
         @{ Key = "Software\Classes\$progId"; Name = ''; Value = 'Scratchpad document' }
         @{ Key = "Software\Classes\$progId\DefaultIcon"; Name = ''; Value = ('"{0}",0' -f $exe.FullName) }
         @{ Key = "Software\Classes\$progId\shell\open\command"; Name = ''; Value = ('"{0}" "%1"' -f $exe.FullName) }
@@ -103,12 +115,15 @@ if ($PSCmdlet.ShouldProcess($exe.FullName, 'Register Scratchpad as a default-app
         finally { $key.Dispose() }
     }
 
-    if (-not $NoSettings) {
+    if ($extensions -and -not $NoSettings) {
         $uri = 'ms-settings:defaultapps'
         if ([Environment]::OSVersion.Version.Build -ge 22000) {
             $uri += '?registeredAppUser=Scratchpad'
         }
         Start-Process -FilePath $uri
     }
-    Write-Output 'In Default Apps, select Scratchpad for the listed file types.'
+    Write-Output 'Enter scratchpad in Win+R to launch Scratchpad.'
+    if ($extensions) {
+        Write-Output 'In Default Apps, select Scratchpad for the listed file types.'
+    }
 }
